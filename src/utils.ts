@@ -44,6 +44,21 @@ export async function processToolCalls<Tools extends ToolSet>({
       const parts = message.parts;
       if (!parts) return message;
 
+      // Find an access token if any message carried it in its metadata (e.g. sent from client)
+      const injectedAccessToken = messages.reduce<string | undefined>((acc, m) => {
+        // message.metadata may be unknown; try to read .body.accessToken if present
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const body = (m as any).metadata?.body;
+          if (!acc && body && typeof body === "object" && (body as any).accessToken) {
+            return (body as any).accessToken as string;
+          }
+        } catch (e) {
+          // ignore
+        }
+        return acc;
+      }, undefined);
+
       const processedParts = await Promise.all(
         parts.map(async (part) => {
           // Only process tool UI parts
@@ -68,7 +83,13 @@ export async function processToolCalls<Tools extends ToolSet>({
 
             const toolInstance = executions[toolName];
             if (toolInstance) {
-              result = await toolInstance(part.input, {
+              // If the tool input is an object, merge in any injected access token so
+              // tools that need auth won't prompt the user if the client already provided it.
+              const inputWithToken =
+                typeof part.input === "object" && part.input !== null
+                  ? { ...(part.input as Record<string, unknown>), ...(injectedAccessToken ? { accessToken: injectedAccessToken } : {}) }
+                  : part.input;
+              result = await toolInstance(inputWithToken, {
                 messages: convertToModelMessages(messages),
                 toolCallId: part.toolCallId
               });

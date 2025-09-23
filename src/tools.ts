@@ -5,6 +5,8 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod/v3";
 
+import { listEvents, createEvent as gcCreateEvent, updateEvent, deleteEvent } from "./lib/googleCalendar";
+
 import type { Chat } from "./server";
 import { getCurrentAgent } from "agents";
 import { scheduleSchema } from "agents/schedule";
@@ -64,6 +66,120 @@ const scheduleTask = tool({
   }
 });
 
+/* ---------------- Google Calendar Tools ---------------- */
+
+const getCalendarEvents = tool({
+  description: "List events from the user's Google Calendar. Will use the user's session OAuth token if available.",
+  inputSchema: z.object({
+    accessToken: z.string().describe("OAuth2 access token for Google APIs"),
+    calendarId: z.string().optional(),
+    timeMin: z.string().optional(),
+    timeMax: z.string().optional(),
+    maxResults: z.number().optional()
+  }),
+  execute: listEvents
+});
+
+const createCalendarEvent = tool({
+  description: "Create an event in the user's Google Calendar. Will use the user's session OAuth token if available.",
+  inputSchema: z.object({
+    accessToken: z.string(),
+    calendarId: z.string().optional(),
+    summary: z.string().optional(),
+    description: z.string().optional(),
+    start: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
+    end: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
+  }),
+  execute: async ({ accessToken, calendarId, summary, description, start, end }) => {
+    let token = accessToken;
+    if (!token) {
+      try {
+        const { agent } = getCurrentAgent<Chat>();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const msgs = (agent as any)?.messages as any[] | undefined;
+        if (msgs) {
+          for (const m of msgs) {
+            const body = m?.metadata?.body;
+            if (body && typeof body === "object" && body.accessToken) {
+              token = body.accessToken;
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+    if (!token) throw new Error("No access token available for Google Calendar tools");
+    const ev = await gcCreateEvent({ accessToken: token, calendarId, event: { summary, description, start, end } });
+    return ev;
+  }
+});
+
+const moveCalendarEvent = tool({
+  description: "Move (update) an event's time in the user's Google Calendar. Will use the user's session OAuth token if available.",
+  inputSchema: z.object({
+    accessToken: z.string(),
+    calendarId: z.string().optional(),
+    eventId: z.string(),
+    newStart: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
+    newEnd: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
+  }),
+  execute: async ({ accessToken, calendarId, eventId, newStart, newEnd }) => {
+    let token = accessToken;
+    if (!token) {
+      try {
+        const { agent } = getCurrentAgent<Chat>();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const msgs = (agent as any)?.messages as any[] | undefined;
+        if (msgs) {
+          for (const m of msgs) {
+            const body = m?.metadata?.body;
+            if (body && typeof body === "object" && body.accessToken) {
+              token = body.accessToken;
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+    if (!token) throw new Error("No access token available for Google Calendar tools");
+    const patched = await updateEvent({ accessToken: token, calendarId, eventId, patch: { start: newStart, end: newEnd } });
+    return patched;
+  }
+});
+
+const cancelCalendarEvent = tool({
+  description: "Cancel (delete) an event from the user's Google Calendar. Will use the user's session OAuth token if available.",
+  inputSchema: z.object({ accessToken: z.string(), calendarId: z.string().optional(), eventId: z.string() }),
+  execute: async ({ accessToken, calendarId, eventId }) => {
+    let token = accessToken;
+    if (!token) {
+      try {
+        const { agent } = getCurrentAgent<Chat>();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const msgs = (agent as any)?.messages as any[] | undefined;
+        if (msgs) {
+          for (const m of msgs) {
+            const body = m?.metadata?.body;
+            if (body && typeof body === "object" && body.accessToken) {
+              token = body.accessToken;
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+    if (!token) throw new Error("No access token available for Google Calendar tools");
+    await deleteEvent({ accessToken: token, calendarId, eventId });
+    return `Event ${eventId} deleted`;
+  }
+});
+
 /**
  * Tool to list all scheduled tasks
  * This executes automatically without requiring human confirmation
@@ -116,6 +232,11 @@ export const tools = {
   getWeatherInformation,
   getLocalTime,
   scheduleTask,
+  // Google Calendar tools
+  getCalendarEvents,
+  createCalendarEvent,
+  moveCalendarEvent,
+  cancelCalendarEvent,
   getScheduledTasks,
   cancelScheduledTask
 } satisfies ToolSet;
@@ -131,3 +252,4 @@ export const executions = {
     return `The weather in ${city} is sunny`;
   }
 };
+

@@ -24,6 +24,12 @@
 			}
 		]
 	},
+	"kv_namespaces": [
+		{
+			"binding": "AUTH_TOKENS",
+			"id": "ced8daaf2ed8409d802fa2bdd1cc0b46"
+		}
+	],
 	"migrations": [
 		{
 			"tag": "v1",

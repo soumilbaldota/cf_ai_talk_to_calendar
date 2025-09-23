@@ -6,4 +6,7 @@ declare namespace Cloudflare {
 		AI: Ai;
 	}
 }
-interface Env extends Cloudflare.Env {}
+interface Env extends Cloudflare.Env {
+	GOOGLE_CLIENT_ID: string;
+	GOOGLE_CLIENT_SECRET: string;
+}

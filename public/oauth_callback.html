@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>OAuth Callback</title>
+  </head>
+  <body>
+    <script>
+      // This page is opened as the OAuth redirect target. It extracts the access_token
+      // from the URL fragment and posts it back to the opener window, then closes itself.
+      (function () {
+        try {
+          const hash = window.location.hash.substring(1);
+          const params = new URLSearchParams(hash);
+          const access_token = params.get('access_token');
+          const expires_in = params.get('expires_in');
+          const token_type = params.get('token_type');
+          window.opener && window.opener.postMessage({
+            type: 'google_oauth',
+            access_token,
+            expires_in,
+            token_type
+          }, window.location.origin);
+        } catch (e) {
+          // ignore
+        }
+        // close the popup after a short delay
+        setTimeout(() => window.close(), 500);
+      })();
+    </script>
+  </body>
+</html>
