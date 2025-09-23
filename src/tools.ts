@@ -7,6 +7,47 @@ import { z } from "zod/v3";
 
 import { listEvents, createEvent as gcCreateEvent, updateEvent, deleteEvent } from "./lib/googleCalendar";
 
+// Utility function to validate and get access token
+async function getValidAccessToken(providedToken?: string): Promise<string> {
+  let token = providedToken;
+  
+  // If no token provided, try to get from agent context
+  if (!token) {
+    try {
+      const { agent } = getCurrentAgent<Chat>();
+      const msgs = (agent as any)?.messages as any[] | undefined;
+      if (msgs) {
+        for (const m of msgs) {
+          const body = m?.metadata?.body;
+          if (body && typeof body === "object" && body.accessToken) {
+            token = body.accessToken;
+            break;
+          }
+        }
+      }
+    } catch (e) {
+      // ignore agent context errors
+    }
+  }
+
+  // Verify we have a token
+  if (!token) {
+    throw new Error("No access token available");
+  }
+
+  // Verify token is valid by checking session
+  try {
+    const sessionCheck = await fetch('/api/session');
+    if (!sessionCheck.ok) {
+      throw new Error("Invalid or expired access token");
+    }
+  } catch (e) {
+    throw new Error("Failed to validate access token");
+  }
+
+  return token;
+};
+
 import type { Chat } from "./server";
 import { getCurrentAgent } from "agents";
 import { scheduleSchema } from "agents/schedule";
@@ -77,7 +118,10 @@ const getCalendarEvents = tool({
     timeMax: z.string().optional(),
     maxResults: z.number().optional()
   }),
-  execute: listEvents
+  execute: async ({ accessToken, ...rest }) => {
+    const validToken = await getValidAccessToken(accessToken);
+    return listEvents({ accessToken: validToken, ...rest });
+  }
 });
 
 const createCalendarEvent = tool({
@@ -91,27 +135,12 @@ const createCalendarEvent = tool({
     end: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
   }),
   execute: async ({ accessToken, calendarId, summary, description, start, end }) => {
-    let token = accessToken;
-    if (!token) {
-      try {
-        const { agent } = getCurrentAgent<Chat>();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const msgs = (agent as any)?.messages as any[] | undefined;
-        if (msgs) {
-          for (const m of msgs) {
-            const body = m?.metadata?.body;
-            if (body && typeof body === "object" && body.accessToken) {
-              token = body.accessToken;
-              break;
-            }
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    if (!token) throw new Error("No access token available for Google Calendar tools");
-    const ev = await gcCreateEvent({ accessToken: token, calendarId, event: { summary, description, start, end } });
+    const validToken = await getValidAccessToken(accessToken);
+    const ev = await gcCreateEvent({ 
+      accessToken: validToken, 
+      calendarId, 
+      event: { summary, description, start, end } 
+    });
     return ev;
   }
 });
@@ -126,27 +155,13 @@ const moveCalendarEvent = tool({
     newEnd: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
   }),
   execute: async ({ accessToken, calendarId, eventId, newStart, newEnd }) => {
-    let token = accessToken;
-    if (!token) {
-      try {
-        const { agent } = getCurrentAgent<Chat>();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const msgs = (agent as any)?.messages as any[] | undefined;
-        if (msgs) {
-          for (const m of msgs) {
-            const body = m?.metadata?.body;
-            if (body && typeof body === "object" && body.accessToken) {
-              token = body.accessToken;
-              break;
-            }
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    if (!token) throw new Error("No access token available for Google Calendar tools");
-    const patched = await updateEvent({ accessToken: token, calendarId, eventId, patch: { start: newStart, end: newEnd } });
+    const validToken = await getValidAccessToken(accessToken);
+    const patched = await updateEvent({ 
+      accessToken: validToken, 
+      calendarId, 
+      eventId, 
+      patch: { start: newStart, end: newEnd } 
+    });
     return patched;
   }
 });
@@ -155,27 +170,8 @@ const cancelCalendarEvent = tool({
   description: "Cancel (delete) an event from the user's Google Calendar. Will use the user's session OAuth token if available.",
   inputSchema: z.object({ accessToken: z.string(), calendarId: z.string().optional(), eventId: z.string() }),
   execute: async ({ accessToken, calendarId, eventId }) => {
-    let token = accessToken;
-    if (!token) {
-      try {
-        const { agent } = getCurrentAgent<Chat>();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const msgs = (agent as any)?.messages as any[] | undefined;
-        if (msgs) {
-          for (const m of msgs) {
-            const body = m?.metadata?.body;
-            if (body && typeof body === "object" && body.accessToken) {
-              token = body.accessToken;
-              break;
-            }
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    if (!token) throw new Error("No access token available for Google Calendar tools");
-    await deleteEvent({ accessToken: token, calendarId, eventId });
+    const validToken = await getValidAccessToken(accessToken);
+    await deleteEvent({ accessToken: validToken, calendarId, eventId });
     return `Event ${eventId} deleted`;
   }
 });

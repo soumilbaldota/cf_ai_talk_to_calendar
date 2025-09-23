@@ -3,6 +3,20 @@ import type { OAuthToken } from '../../lib/googleClient';
 
 export default function GoogleAuthButton({ clientId, onToken }: { clientId: string; onToken: (t: OAuthToken | null) => void; }) {
   const [loading, setLoading] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(false);
+
+  // Check session status on mount and after sign in
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const s = await fetch('/api/session');
+        setIsSignedIn(s.ok);
+      } catch (e) {
+        setIsSignedIn(false);
+      }
+    }
+    checkSession();
+  }, []);
 
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
@@ -12,6 +26,15 @@ export default function GoogleAuthButton({ clientId, onToken }: { clientId: stri
         window.removeEventListener('message', onMessage);
         setLoading(false);
         onToken(null);
+        // Check session status after sign in
+        (async () => {
+          try {
+            const s = await fetch('/api/session');
+            setIsSignedIn(s.ok);
+          } catch (e) {
+            setIsSignedIn(false);
+          }
+        })();
       }
     }
     window.addEventListener('message', onMessage);
@@ -31,9 +54,23 @@ export default function GoogleAuthButton({ clientId, onToken }: { clientId: stri
     }, 500);
   };
 
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/session', { method: 'DELETE' });
+      setIsSignedIn(false);
+      onToken(null);
+    } catch (e) {
+      console.error('Failed to sign out:', e);
+    }
+  };
+
   return (
-    <button onClick={handleClick} disabled={loading} className="px-3 py-1 rounded bg-sky-600 text-white">
-      {loading ? 'Signing in...' : 'Sign in with Google'}
+    <button 
+      onClick={isSignedIn ? handleSignOut : handleClick} 
+      disabled={loading} 
+      className={`px-3 py-1 rounded ${isSignedIn ? 'bg-red-600' : 'bg-sky-600'} text-white`}
+    >
+      {loading ? 'Signing in...' : isSignedIn ? 'Sign Out' : 'Sign in with Google'}
     </button>
   );
 }

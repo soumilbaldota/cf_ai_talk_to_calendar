@@ -41,42 +41,56 @@ export default function Chat() {
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
 
+  // Function to check session and get token
+  const checkSessionAndToken = useCallback(async () => {
+    try {
+      const s = await fetch('/api/session', {
+        headers: { 'Accept': 'application/json' }
+      });
+      const isValid = s.ok;
+      setIsSignedIn(isValid);
+      
+      if (isValid) {
+        const tokenData = await s.json() as { accessToken?: string; expiresAt?: number };
+        if (tokenData.accessToken) {
+          setGoogleToken({
+            accessToken: tokenData.accessToken,
+            expiresIn: tokenData.expiresAt ? Math.floor((tokenData.expiresAt - Date.now()) / 1000) : null,
+            tokenType: 'Bearer'
+          });
+        }
+      } else {
+        setGoogleToken(null);
+        setShowCalendar(false);
+      }
+    } catch (e) {
+      setIsSignedIn(false);
+      setGoogleToken(null);
+      setShowCalendar(false);
+    }
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch('/google-client-id');
         const d = (await res.json()) as { clientId?: string };
         setGoogleClientId(d.clientId || null);
-        // check session on load
-        try {
-          const s = await fetch('/api/session');
-          if (s.ok) {
-            setIsSignedIn(true);
-          }
-        } catch (e) {
-          // ignore
-        }
+        // check session and token on load
+        await checkSessionAndToken();
       } catch (e) {
         setGoogleClientId(null);
       }
     })();
-  }, []);
+  }, [checkSessionAndToken]);
 
   // Listen for server-side OAuth popup completion message and update signed-in state
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       // Accept messages from the popup even if origin differs in dev (the server posts with '*')
       if (ev.data && ev.data.type === 'google_oauth_server' && ev.data.success) {
-        // Re-check server session to confirm KV entry exists
-        (async () => {
-          try {
-            const s = await fetch('/api/session');
-            if (s.ok) setIsSignedIn(true);
-          } catch (e) {
-            // ignore
-            setIsSignedIn(true);
-          }
-        })();
+        // Re-check server session and get token
+        checkSessionAndToken();
       }
     }
     window.addEventListener('message', onMessage);
@@ -120,7 +134,8 @@ export default function Chat() {
   };
 
   const agent = useAgent({
-    agent: "chat"
+    agent: "chat",
+    context: { accessToken: googleToken?.accessToken }
   });
 
   const [agentInput, setAgentInput] = useState("");
@@ -140,20 +155,44 @@ export default function Chat() {
     const message = agentInput;
     setAgentInput("");
 
-    // Send message to agent
-    // inject google access token into the message body if we have it
-    const body = {
-      ...extraData,
-      ...(googleToken ? { accessToken: googleToken.accessToken } : {})
+    // First check if we have a valid session
+    if (isSignedIn && !googleToken?.accessToken) {
+      // Refresh the token
+      try {
+        const sessionResponse = await fetch('/api/session', {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (sessionResponse.ok) {
+          const tokenData = await sessionResponse.json() as { accessToken?: string; expiresAt?: number };
+          if (tokenData.accessToken) {
+            setGoogleToken({
+              accessToken: tokenData.accessToken,
+              expiresIn: tokenData.expiresAt ? Math.floor((tokenData.expiresAt - Date.now()) / 1000) : null,
+              tokenType: 'Bearer'
+            });
+          }
+        }
+      } catch (e) {
+        console.error("Failed to refresh token:", e);
+      }
+    }
+
+    // Create message metadata with the token
+    const messageMetadata: { createdAt: string } & Record<string, any> = {
+      createdAt: new Date().toISOString()
     };
 
+    // Add token to metadata if available
+    if (googleToken?.accessToken) {
+      messageMetadata.accessToken = googleToken.accessToken;
+    }
+
+    // Send message to agent
     await sendMessage(
       {
         role: "user",
-        parts: [{ type: "text", text: message }]
-      },
-      {
-        body
+        parts: [{ type: "text", text: message }],
+        metadata: messageMetadata
       }
     );
   };
