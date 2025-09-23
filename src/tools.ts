@@ -4,8 +4,10 @@
  */
 import { tool, type ToolSet } from "ai";
 import { z } from "zod/v3";
-
-import { listEvents, createEvent as gcCreateEvent, updateEvent, deleteEvent } from "./lib/googleCalendar";
+import type { Chat } from "./server";
+import { getCurrentAgent } from "agents";
+import { scheduleSchema } from "agents/schedule";
+import { deleteEvent, listEvents, updateEvent, createEvent } from "./lib/googleCalendar";
 
 // Utility function to validate and get access token
 async function getValidAccessToken(providedToken?: string): Promise<string> {
@@ -48,9 +50,6 @@ async function getValidAccessToken(providedToken?: string): Promise<string> {
   return token;
 };
 
-import type { Chat } from "./server";
-import { getCurrentAgent } from "agents";
-import { scheduleSchema } from "agents/schedule";
 
 /**
  * Weather information tool that requires human confirmation
@@ -136,7 +135,7 @@ const createCalendarEvent = tool({
   }),
   execute: async ({ accessToken, calendarId, summary, description, start, end }) => {
     const validToken = await getValidAccessToken(accessToken);
-    const ev = await gcCreateEvent({ 
+    const ev = await createEvent({ 
       accessToken: validToken, 
       calendarId, 
       event: { summary, description, start, end } 
@@ -248,4 +247,3 @@ export const executions = {
     return `The weather in ${city} is sunny`;
   }
 };
-

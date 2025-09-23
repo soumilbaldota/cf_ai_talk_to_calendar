@@ -96,9 +96,3 @@ export async function deleteEvent(options: {
   });
 }
 
-export default {
-  listEvents,
-  createEvent,
-  updateEvent,
-  deleteEvent
-};

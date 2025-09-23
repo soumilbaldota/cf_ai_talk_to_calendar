@@ -135,7 +135,6 @@ export default function Chat() {
 
   const agent = useAgent({
     agent: "chat",
-    context: { accessToken: googleToken?.accessToken }
   });
 
   const [agentInput, setAgentInput] = useState("");
