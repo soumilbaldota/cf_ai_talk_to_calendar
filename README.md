@@ -1,238 +1,183 @@
-# 🤖 Chat Agent Starter Kit
+# TalkToCalendar
 
-![npm i agents command](./npm-agents-banner.svg)
+A Google Calendar assistant built on Cloudflare Workers, Durable Objects, and Gemini. Users authenticate with Google OAuth directly in the chat interface. The system maintains token security by keeping access tokens server-side only.
 
-<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/agents-starter"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"/></a>
+**Technical Stack:**
+- Backend: Cloudflare Workers + Durable Objects + KV storage
+- AI: Google Gemini 2.5 Flash via AI SDK
+- Auth: Google OAuth 2.0 with PKCE
+- Frontend: React with WebSocket streaming
+- Calendar: Google Calendar REST API
 
-A starter template for building AI-powered chat agents using Cloudflare's Agent platform, powered by [`agents`](https://www.npmjs.com/package/agents). This project provides a foundation for creating interactive chat experiences with AI, complete with a modern UI and tool integration capabilities.
+**Security Model:**
+- Access tokens stored in Workers KV, never sent to client or AI model
+- Per-user chat isolation via canonical Durable Object naming
+- HttpOnly session cookies with SameSite protection
+- Token refresh handled server-side with automatic KV updatesalendar — Cloudflare Agents + Gemini + Google Calendar
 
-## Features
+This project is a complete AI chat app that runs on Cloudflare Workers + Durable Objects, uses the Cloudflare Agents SDK for tool calling, integrates Google OAuth and the Google Calendar REST API, and talks to Gemini via the AI SDK. The assistant authenticates inside the chat, keeps tokens server-side, and never exposes access tokens to the model or the client.
 
-- 💬 Interactive chat interface with AI
-- 🛠️ Built-in tool system with human-in-the-loop confirmation
-- 📅 Advanced task scheduling (one-time, delayed, and recurring via cron)
-- 🌓 Dark/Light theme support
-- ⚡️ Real-time streaming responses
-- 🔄 State management and chat history
-- 🎨 Modern, responsive UI
+Key highlights
+- Inline Google sign-in from the chat; auto-resumes the user’s last request after OAuth.
+- Token-safe tools: access tokens live in Workers KV and are captured server-side in tool closures only.
+- Per-user isolation using a canonical Durable Object name per session/anonymous user.
+- iMessage-like UI with glassmorphism and compact tool UI (JSON hidden by default).
+- Defaults “get my schedule” to today’s agenda using the user’s timezone metadata.
 
-## Prerequisites
+---
 
-- Cloudflare account
-- OpenAI API key
+## Architecture
 
-## Quick Start
-
-1. Create a new project:
-
-```bash
-npx create-cloudflare@latest --template cloudflare/agents-starter
+**Request Flow:**
+```
+Browser → CF Worker → Durable Object → Gemini API
+                  ↓
+                KV Store ← Google OAuth/Calendar APIs
 ```
 
-2. Install dependencies:
+**Component Interaction:**
+```mermaid
+graph TB
+    UI[React UI] --> Worker[CF Worker]
+    Worker --> DO[Durable Object Chat]
+    Worker --> KV[(KV Store)]
+    DO --> Gemini[Gemini API]
+    Worker --> Google[Google APIs]
+    
+    subgraph "User Session Flow"
+        Login[OAuth Login] --> Token[Access Token]
+        Token --> KV
+        KV --> Refresh[Auto Refresh]
+    end
+```
 
+**Authentication Flow:**
+1. User sends "get my schedule" → tool requires auth
+2. System returns Google login URL via tool response
+3. UI opens OAuth popup → user consents → callback with auth code
+4. Worker exchanges code for access/refresh tokens → stores in KV
+5. Popup closes, UI auto-retries original request with server-side token
+
+---
+
+## Implementation Details
+
+**Core Components:**
+- `src/chat-agent.ts`: Cloudflare Agents SDK implementation with Gemini integration
+- `src/server/auth.ts`: Google OAuth 2.0 flow with token persistence
+- `src/server/api.ts`: REST API routing for session and calendar operations  
+- `src/server/agent.ts`: Per-user Durable Object isolation and request routing
+- `src/mcp/calendar-tools.ts`: Calendar tools with server-side token injection
+- `src/lib/googleCalendar.ts`: Google Calendar REST API client
+
+**Token Security:**
+- Access tokens captured in tool closures from Worker environment
+- Tools never receive tokens as parameters or return them in responses
+- KV storage format: `session:${sessionId}` → `{access_token, refresh_token, expires_at}`
+- Automatic token refresh before expiration
+
+**Per-User Isolation:**
+- Authenticated users: `sess-${sessionId}` Durable Object naming
+- Anonymous users: `anon-${uuid}` Durable Object naming  
+- Session cookies prevent cross-user access to chat history
+
+---
+
+## Setup
+
+**Prerequisites:**
+- Cloudflare account with Wrangler CLI
+- Google Cloud project with OAuth 2.0 credentials
+
+**Environment Variables:**
+```bash
+# .dev.vars (local development)
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key
+```
+
+**Local Development:**
 ```bash
 npm install
-```
-
-3. Set up your environment:
-
-Create a `.dev.vars` file:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
-```
-
-4. Run locally:
-
-```bash
 npm start
 ```
 
-5. Deploy:
-
+**Production Deployment:**
 ```bash
+wrangler secret put GOOGLE_CLIENT_SECRET
+wrangler secret put GOOGLE_GENERATIVE_AI_API_KEY
 npm run deploy
 ```
 
-## Project Structure
+**Required Bindings (wrangler.jsonc):**
+- KV namespace: `AUTH_TOKENS`
+- Durable Object: `Chat`
+
+---
+
+## File Structure
 
 ```
-├── src/
-│   ├── app.tsx        # Chat UI implementation
-│   ├── server.ts      # Chat agent logic
-│   ├── tools.ts       # Tool definitions
-│   ├── utils.ts       # Helper functions
-│   └── styles.css     # UI styling
+src/
+├── app.tsx                 # React UI with WebSocket chat
+├── chat-agent.ts          # Agents SDK + Gemini integration
+├── server.ts              # Worker entry point
+├── server/
+│   ├── auth.ts            # OAuth flow implementation
+│   ├── api.ts             # REST API routing
+│   ├── agent.ts           # DO isolation logic
+│   └── types.ts           # Shared server types
+├── mcp/
+│   └── calendar-tools.ts  # Token-safe calendar tools
+├── lib/
+│   └── googleCalendar.ts  # Calendar REST API client
+└── components/            # React components
 ```
 
-## Customization Guide
+## API Endpoints
 
-### Adding New Tools
+**Authentication:**
+- `GET /auth/google/start` - Initiate OAuth flow
+- `GET /auth/google/callback` - Handle OAuth callback
+- `GET /api/session` - Get session status
+- `POST /api/session/signout` - Clear session
 
-Add new tools in `tools.ts` using the tool builder:
+**Calendar (requires auth):**
+- `POST /api/calendar/list` - List events
+- `POST /api/calendar/create` - Create event
+- `POST /api/calendar/update` - Update event
+- `POST /api/calendar/delete` - Delete event
 
-```ts
-// Example of a tool that requires confirmation
-const searchDatabase = tool({
-  description: "Search the database for user records",
-  parameters: z.object({
-    query: z.string(),
-    limit: z.number().optional()
-  })
-  // No execute function = requires confirmation
-});
+**Agent:**
+- `WebSocket /agents/chat/{session_id}` - Chat with AI
 
-// Example of an auto-executing tool
-const getCurrentTime = tool({
-  description: "Get current server time",
-  parameters: z.object({}),
-  execute: async () => new Date().toISOString()
-});
+---
 
-// Scheduling tool implementation
-const scheduleTask = tool({
-  description:
-    "schedule a task to be executed at a later time. 'when' can be a date, a delay in seconds, or a cron pattern.",
-  parameters: z.object({
-    type: z.enum(["scheduled", "delayed", "cron"]),
-    when: z.union([z.number(), z.string()]),
-    payload: z.string()
-  }),
-  execute: async ({ type, when, payload }) => {
-    // ... see the implementation in tools.ts
-  }
-});
+## Key Technical Features
+
+**Agent System:**
+- Uses Cloudflare Agents SDK for structured tool calling
+- Gemini 2.5 Flash for natural language processing
+- Streaming responses via AI SDK
+- Timezone-aware date inference ("get my schedule" defaults to today)
+
+**Security Implementation:**
+- OAuth tokens stored in Workers KV, never exposed to client or LLM
+- Per-user Durable Objects prevent chat history leakage
+- CSRF protection via SameSite cookies
+- Automatic token refresh with fallback to stored refresh_token
+
+**User Experience:**
+- Inline authentication without leaving chat interface
+- Auto-resume after OAuth completion
+- Compact tool UI (JSON details hidden by default)
+- Real-time calendar integration
+
+## Testing
+
+```bash
+npm test  # Runs Vitest with Workers runtime
 ```
 
-To handle tool confirmations, add execution functions to the `executions` object:
-
-```typescript
-export const executions = {
-  searchDatabase: async ({
-    query,
-    limit
-  }: {
-    query: string;
-    limit?: number;
-  }) => {
-    // Implementation for when the tool is confirmed
-    const results = await db.search(query, limit);
-    return results;
-  }
-  // Add more execution handlers for other tools that require confirmation
-};
-```
-
-Tools can be configured in two ways:
-
-1. With an `execute` function for automatic execution
-2. Without an `execute` function, requiring confirmation and using the `executions` object to handle the confirmed action. NOTE: The keys in `executions` should match `toolsRequiringConfirmation` in `app.tsx`.
-
-### Use a different AI model provider
-
-The starting [`server.ts`](https://github.com/cloudflare/agents-starter/blob/main/src/server.ts) implementation uses the [`ai-sdk`](https://sdk.vercel.ai/docs/introduction) and the [OpenAI provider](https://sdk.vercel.ai/providers/ai-sdk-providers/openai), but you can use any AI model provider by:
-
-1. Installing an alternative AI provider for the `ai-sdk`, such as the [`workers-ai-provider`](https://sdk.vercel.ai/providers/community-providers/cloudflare-workers-ai) or [`anthropic`](https://sdk.vercel.ai/providers/ai-sdk-providers/anthropic) provider:
-2. Replacing the AI SDK with the [OpenAI SDK](https://github.com/openai/openai-node)
-3. Using the Cloudflare [Workers AI + AI Gateway](https://developers.cloudflare.com/ai-gateway/providers/workersai/#workers-binding) binding API directly
-
-For example, to use the [`workers-ai-provider`](https://sdk.vercel.ai/providers/community-providers/cloudflare-workers-ai), install the package:
-
-```sh
-npm install workers-ai-provider
-```
-
-Add an `ai` binding to `wrangler.jsonc`:
-
-```jsonc
-// rest of file
-  "ai": {
-    "binding": "AI"
-  }
-// rest of file
-```
-
-Replace the `@ai-sdk/openai` import and usage with the `workers-ai-provider`:
-
-```diff
-// server.ts
-// Change the imports
-- import { openai } from "@ai-sdk/openai";
-+ import { createWorkersAI } from 'workers-ai-provider';
-
-// Create a Workers AI instance
-+ const workersai = createWorkersAI({ binding: env.AI });
-
-// Use it when calling the streamText method (or other methods)
-// from the ai-sdk
-- const model = openai("gpt-4o-2024-11-20");
-+ const model = workersai("@cf/deepseek-ai/deepseek-r1-distill-qwen-32b")
-```
-
-Commit your changes and then run the `agents-starter` as per the rest of this README.
-
-### Modifying the UI
-
-The chat interface is built with React and can be customized in `app.tsx`:
-
-- Modify the theme colors in `styles.css`
-- Add new UI components in the chat container
-- Customize message rendering and tool confirmation dialogs
-- Add new controls to the header
-
-### Example Use Cases
-
-1. **Customer Support Agent**
-   - Add tools for:
-     - Ticket creation/lookup
-     - Order status checking
-     - Product recommendations
-     - FAQ database search
-
-2. **Development Assistant**
-   - Integrate tools for:
-     - Code linting
-     - Git operations
-     - Documentation search
-     - Dependency checking
-
-3. **Data Analysis Assistant**
-   - Build tools for:
-     - Database querying
-     - Data visualization
-     - Statistical analysis
-     - Report generation
-
-4. **Personal Productivity Assistant**
-   - Implement tools for:
-     - Task scheduling with flexible timing options
-     - One-time, delayed, and recurring task management
-     - Task tracking with reminders
-     - Email drafting
-     - Note taking
-
-5. **Scheduling Assistant**
-   - Build tools for:
-     - One-time event scheduling using specific dates
-     - Delayed task execution (e.g., "remind me in 30 minutes")
-     - Recurring tasks using cron patterns
-     - Task payload management
-     - Flexible scheduling patterns
-
-Each use case can be implemented by:
-
-1. Adding relevant tools in `tools.ts`
-2. Customizing the UI for specific interactions
-3. Extending the agent's capabilities in `server.ts`
-4. Adding any necessary external API integrations
-
-## Learn More
-
-- [`agents`](https://github.com/cloudflare/agents/blob/main/packages/agents/README.md)
-- [Cloudflare Agents Documentation](https://developers.cloudflare.com/agents/)
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
-
-## License
-
-MIT
+Built for Cloudflare's edge computing platform, demonstrating practical AI agent architecture with real-world OAuth integration.
