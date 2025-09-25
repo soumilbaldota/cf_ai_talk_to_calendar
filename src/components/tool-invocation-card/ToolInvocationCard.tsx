@@ -41,10 +41,35 @@ export function ToolInvocationCard({
   onSubmit
   // addToolResult
 }: ToolInvocationCardProps) {
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const friendlyTitle = (() => {
+    const name = toolUIPart.type.replace("tool-", "");
+    switch (name) {
+      case "getCalendarEvents":
+        return "Checking your calendar";
+      case "createCalendarEvent":
+        return "Creating event";
+      case "moveCalendarEvent":
+        return "Rescheduling event";
+      case "cancelCalendarEvent":
+        return "Cancelling event";
+      case "getGoogleLoginUrl":
+        return "Connect Google";
+      default:
+        return name;
+    }
+  })();
+
+  // Special rendering for the login tool to authenticate within chat
+  const isLoginTool = toolUIPart.type === "tool-getGoogleLoginUrl";
+  const loginUrl =
+    isLoginTool && toolUIPart.state === "output-available"
+      ? (toolUIPart.output as any)?.url
+      : undefined;
 
   return (
-    <Card className="p-4 my-3 w-full max-w-[500px] rounded-md bg-neutral-100 dark:bg-neutral-900 overflow-hidden">
+    <Card className="p-4 my-3 w-full max-w-[500px] rounded-md bg-white/5 border border-white/10 overflow-hidden">
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
@@ -56,7 +81,7 @@ export function ToolInvocationCard({
           <Robot size={16} className="text-[#F48120]" />
         </div>
         <h4 className="font-medium flex items-center gap-2 flex-1 text-left">
-          {toolUIPart.type}
+          {friendlyTitle}
           {!needsConfirmation && toolUIPart.state === "output-available" && (
             <span className="text-xs text-[#F48120]/70">✓ Completed</span>
           )}
@@ -68,20 +93,59 @@ export function ToolInvocationCard({
       </button>
 
       <div
-        className={`transition-all duration-200 ${isExpanded ? "max-h-[200px] opacity-100 mt-3" : "max-h-0 opacity-0 overflow-hidden"}`}
+        className={`transition-all duration-200 ${isExpanded ? "max-h-[380px] opacity-100 mt-3" : "mt-2"}`}
       >
-        <div
-          className="overflow-y-auto"
-          style={{ maxHeight: isExpanded ? "180px" : "0px" }}
-        >
-          <div className="mb-3">
-            <h5 className="text-xs font-medium mb-1 text-muted-foreground">
-              Arguments:
-            </h5>
-            <pre className="bg-background/80 p-2 rounded-md text-xs overflow-auto whitespace-pre-wrap break-words max-w-[450px]">
-              {JSON.stringify(toolUIPart.input, null, 2)}
-            </pre>
+        {/* Compact, friendly message (always visible) */}
+        {!isExpanded && !isLoginTool && (
+          <div className="text-sm text-white/80">
+            {toolUIPart.state === "input-available" && "Working..."}
+            {toolUIPart.state === "output-available" && "Done."}
           </div>
+        )}
+
+        {/* Login CTA stays visible even when collapsed */}
+        {isLoginTool && loginUrl && (
+            <div className="mb-3 p-3 rounded border border-[#F48120]/30 bg-[#F48120]/5">
+              <div className="text-sm mb-2">Connect your Google account to continue.</div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  // Open OAuth popup from the chat card
+                  const popup = window.open(
+                    loginUrl,
+                    "google_oauth",
+                    "width=500,height=700"
+                  );
+                  const timer = setInterval(() => {
+                    if (!popup || popup.closed) {
+                      clearInterval(timer);
+                    }
+                  }, 500);
+                }}
+              >
+                Sign in with Google
+              </Button>
+              <div className="text-xs text-muted-foreground mt-2">
+                After signing in, I’ll continue automatically.
+              </div>
+            </div>
+          )}
+
+        {/* Details (only when expanded) */}
+        {isExpanded && (
+          <div
+            className="overflow-y-auto"
+            style={{ maxHeight: "320px" }}
+          >
+            <div className="mb-3">
+              <h5 className="text-xs font-medium mb-1 text-muted-foreground">
+                Arguments:
+              </h5>
+              <pre className="bg-background/80 p-2 rounded-md text-xs overflow-auto whitespace-pre-wrap break-words max-w-[450px]">
+                {JSON.stringify(toolUIPart.input, null, 2)}
+              </pre>
+            </div>
 
           {needsConfirmation && toolUIPart.state === "input-available" && (
             <div className="flex gap-2 justify-end">
@@ -133,7 +197,8 @@ export function ToolInvocationCard({
               </pre>
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </Card>
   );

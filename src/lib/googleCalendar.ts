@@ -7,7 +7,7 @@ export type CalendarEvent = {
   htmlLink?: string;
 };
 
-const API_BASE = "https://www.googleapis.com/calendar/v3";
+const API_BASE = "https://www.googleapis.com/calendar/v3"
 
 async function fetchGoogle<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {

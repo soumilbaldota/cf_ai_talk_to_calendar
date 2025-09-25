@@ -85,22 +85,28 @@ export async function handleSession(env: Env, request: Request): Promise<Respons
   switch (request.method) {
     case "GET": {
       const sessionId = extractSessionId(request);
-      if (!sessionId) return new Response(null, { status: 204 });
-
-      const tokenJson = await (env as any).AUTH_TOKENS.get(`session:${sessionId}`);
-      if (!tokenJson) return new Response(null, { status: 204 });
-
-      if (request.headers.get("accept")?.includes("application/json")) {
-        const token = JSON.parse(tokenJson);
-        return Response.json({
-          accessToken: token.access_token,
-          expiresAt: token.expires_at,
-        });
+      if (!sessionId) {
+        return Response.json({ authenticated: false });
       }
-      return new Response(null, { status: 200 });
+
+      // Ensure we have a fresh token if possible (may update KV)
+      const accessToken = await getAccessTokenForSession(env, sessionId);
+      if (!accessToken) {
+        return Response.json({ authenticated: false });
+      }
+
+      // Re-read from KV to return current expiry information
+      const latest = await (env as any).AUTH_TOKENS.get(`session:${sessionId}`);
+      const parsed = latest ? JSON.parse(latest) : {};
+
+      return Response.json({
+        authenticated: true,
+        accessToken,
+        expiresAt: parsed.expires_at,
+      });
     }
 
-    case "DELETE": {
+  case "DELETE": {
       const sessionId = extractSessionId(request);
       if (sessionId) {
         await (env as any).AUTH_TOKENS.delete(`session:${sessionId}`);
@@ -116,6 +122,13 @@ export async function handleSession(env: Env, request: Request): Promise<Respons
     default:
       return new Response("Method not allowed", { status: 405 });
   }
+}
+
+// Convenience handler for sign out via a simple POST to /api/session/signout
+export async function handleSessionSignOut(env: Env, request: Request): Promise<Response> {
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  // Reuse DELETE behavior
+  return handleSession(env, new Request(new URL(request.url), { method: "DELETE", headers: request.headers }));
 }
 
 export async function handleSessionProbe(env: Env, request: Request): Promise<Response> {
