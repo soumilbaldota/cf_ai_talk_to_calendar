@@ -133,41 +133,128 @@ graph TB
 
 ---
 
-## Setup
+## 🛠️ Setup & Configuration
 
-**Prerequisites:**
+### Prerequisites
 
-- Cloudflare account with Wrangler CLI
-- Google Cloud project with OAuth 2.0 credentials
+- [Cloudflare account](https://dash.cloudflare.com/sign-up) with Workers enabled
+- [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/) installed and authenticated
+- [Google Cloud Console project](https://console.cloud.google.com/) with OAuth 2.0 credentials
 
-**Environment Variables:**
+### 1. Google Cloud Setup
 
+1. **Create OAuth 2.0 Credentials:**
+   - Go to [Google Cloud Console](https://console.cloud.google.com/)
+   - Enable the Google Calendar API and Google+ API
+   - Create OAuth 2.0 client ID (Web application)
+   - Add your domain to authorized origins
+   - Add your callback URL: `https://your-domain.workers.dev/auth/google/callback`
+
+2. **Get your Gemini API Key:**
+   - Visit [Google AI Studio](https://aistudio.google.com/app/apikey)
+   - Create a new API key for Gemini
+
+### 2. Cloudflare Setup
+
+1. **Create KV Namespace:**
+   ```bash
+   wrangler kv:namespace create AUTH_TOKENS
+   ```
+
+2. **Update wrangler.jsonc with your KV namespace ID:**
+   ```jsonc
+   {
+     "kv_namespaces": [
+       {
+         "binding": "AUTH_TOKENS",
+         "id": "your_kv_namespace_id_here"
+       }
+     ]
+   }
+   ```
+
+### 3. Environment Variables
+
+**For Local Development (.dev.vars):**
 ```bash
-# .dev.vars (local development)
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key
 ```
 
-**Local Development:**
-
+**For Production (using wrangler secrets):**
 ```bash
-npm install
-npm start
-```
-
-**Production Deployment:**
-
-```bash
+# Set production secrets
 wrangler secret put GOOGLE_CLIENT_SECRET
 wrangler secret put GOOGLE_GENERATIVE_AI_API_KEY
-npm run deploy
+
+# Set public variables
+wrangler secret put GOOGLE_CLIENT_ID  # or add to wrangler.jsonc vars
 ```
 
-**Required Bindings (wrangler.jsonc):**
+### 4. Required wrangler.jsonc Configuration
 
-- KV namespace: `AUTH_TOKENS`
-- Durable Object: `Chat`
+Your `wrangler.jsonc` should include these bindings:
+
+```jsonc
+{
+  "name": "your-app-name",
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "Chat",
+        "class_name": "Chat"
+      },
+      {
+        "name": "PlanningAgent", 
+        "class_name": "PlanningAgent"
+      }
+    ]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "AUTH_TOKENS",
+      "id": "your_kv_namespace_id_here"
+    }
+  ],
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Chat", "PlanningAgent"]
+    }
+  ]
+}
+```
+
+### 5. Local Development
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+```
+
+### 6. Production Deployment
+
+```bash
+# Deploy to Cloudflare Workers
+npm run deploy
+
+# Or deploy with wrangler directly
+wrangler deploy
+```
+
+### 7. Verification
+
+After deployment, test these endpoints:
+- `GET /api/session` - Should return session status
+- Visit your Worker URL - Should show the chat interface
+- Try "get my schedule" - Should prompt for Google authentication
 
 ---
 
