@@ -2,14 +2,19 @@ export type CalendarEvent = {
   id: string;
   summary?: string;
   description?: string;
+  location?: string;
   start: { dateTime?: string; date?: string; timeZone?: string };
   end: { dateTime?: string; date?: string; timeZone?: string };
   htmlLink?: string;
 };
 
-const API_BASE = "https://www.googleapis.com/calendar/v3"
+const API_BASE = "https://www.googleapis.com/calendar/v3";
 
-async function fetchGoogle<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+async function fetchGoogle<T>(
+  accessToken: string,
+  path: string,
+  init?: RequestInit
+): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
@@ -22,6 +27,13 @@ async function fetchGoogle<T>(accessToken: string, path: string, init?: RequestI
     const text = await res.text();
     throw new Error(`Google Calendar API error (${res.status}): ${text}`);
   }
+
+  // Handle empty responses (like DELETE operations)
+  const contentLength = res.headers.get("content-length");
+  if (contentLength === "0" || res.status === 204) {
+    return {} as T;
+  }
+
   return res.json();
 }
 
@@ -89,10 +101,16 @@ export async function deleteEvent(options: {
   accessToken: string;
   calendarId?: string;
   eventId: string;
-}): Promise<void> {
+}): Promise<{ success: boolean; message: string }> {
   const calendarId = encodeURIComponent(options.calendarId || "primary");
-  await fetchGoogle(options.accessToken, `/calendars/${calendarId}/events/${encodeURIComponent(options.eventId)}`, {
-    method: "DELETE"
-  });
-}
 
+  await fetchGoogle(
+    options.accessToken,
+    `/calendars/${calendarId}/events/${encodeURIComponent(options.eventId)}`,
+    {
+      method: "DELETE"
+    }
+  );
+
+  return { success: true, message: "Event successfully deleted" };
+}

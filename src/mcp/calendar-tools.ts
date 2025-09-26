@@ -1,6 +1,11 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod/v3";
-import { listEvents, createEvent, updateEvent, deleteEvent } from "../lib/googleCalendar";
+import {
+  listEvents,
+  createEvent,
+  updateEvent,
+  deleteEvent
+} from "../lib/googleCalendar";
 
 /**
  * Calendar tools for the AI agent that do NOT expose tokens.
@@ -19,7 +24,8 @@ export function createCalendarToolsForAgent(accessToken?: string | null) {
 
   // Helper tool: returns the login URL the UI can open in a popup
   const getGoogleLoginUrl = tool({
-    description: "Return a URL the user can open to sign into Google (opens a popup)",
+    description:
+      "Return a URL the user can open to sign into Google (opens a popup)",
     inputSchema: z.object({}),
     execute: async () => ({ url: "/auth/google/start" })
   });
@@ -30,13 +36,19 @@ export function createCalendarToolsForAgent(accessToken?: string | null) {
       calendarId: z.string().optional(),
       timeMin: z.string().optional(),
       timeMax: z.string().optional(),
-      maxResults: z.number().optional(),
+      maxResults: z.number().optional()
     }),
     execute: async ({ calendarId, timeMin, timeMax, maxResults }) => {
       const token = requireToken();
-      const events = await listEvents({ accessToken: token, calendarId, timeMin, timeMax, maxResults });
+      const events = await listEvents({
+        accessToken: token,
+        calendarId,
+        timeMin,
+        timeMax,
+        maxResults
+      });
       return events;
-    },
+    }
   });
 
   const createCalendarEvent = tool({
@@ -45,13 +57,25 @@ export function createCalendarToolsForAgent(accessToken?: string | null) {
       calendarId: z.string().optional(),
       summary: z.string().optional(),
       description: z.string().optional(),
-      start: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
-      end: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
+      start: z.object({
+        dateTime: z.string().optional(),
+        date: z.string().optional(),
+        timeZone: z.string().optional()
+      }),
+      end: z.object({
+        dateTime: z.string().optional(),
+        date: z.string().optional(),
+        timeZone: z.string().optional()
+      })
     }),
     execute: async ({ calendarId, summary, description, start, end }) => {
       const token = requireToken();
-      return await createEvent({ accessToken: token, calendarId, event: { summary, description, start, end } });
-    },
+      return await createEvent({
+        accessToken: token,
+        calendarId,
+        event: { summary, description, start, end }
+      });
+    }
   });
 
   const moveCalendarEvent = tool({
@@ -59,30 +83,50 @@ export function createCalendarToolsForAgent(accessToken?: string | null) {
     inputSchema: z.object({
       calendarId: z.string().optional(),
       eventId: z.string(),
-      newStart: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
-      newEnd: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
+      newStart: z.object({
+        dateTime: z.string().optional(),
+        date: z.string().optional(),
+        timeZone: z.string().optional()
+      }),
+      newEnd: z.object({
+        dateTime: z.string().optional(),
+        date: z.string().optional(),
+        timeZone: z.string().optional()
+      })
     }),
     execute: async ({ calendarId, eventId, newStart, newEnd }) => {
       const token = requireToken();
-      return await updateEvent({ accessToken: token, calendarId, eventId, patch: { start: newStart, end: newEnd } });
-    },
+      return await updateEvent({
+        accessToken: token,
+        calendarId,
+        eventId,
+        patch: { start: newStart, end: newEnd }
+      });
+    }
   });
 
   const cancelCalendarEvent = tool({
     description: "Cancel (delete) an event from the user's Google Calendar.",
-    inputSchema: z.object({ calendarId: z.string().optional(), eventId: z.string() }),
+    inputSchema: z.object({
+      calendarId: z.string().optional(),
+      eventId: z.string()
+    }),
     execute: async ({ calendarId, eventId }) => {
       const token = requireToken();
-      await deleteEvent({ accessToken: token, calendarId, eventId });
-      return { ok: true };
-    },
+      const result = await deleteEvent({
+        accessToken: token,
+        calendarId,
+        eventId
+      });
+      return result;
+    }
   });
 
   return {
-  getGoogleLoginUrl,
+    getGoogleLoginUrl,
     getCalendarEvents,
     createCalendarEvent,
     moveCalendarEvent,
-    cancelCalendarEvent,
+    cancelCalendarEvent
   } satisfies ToolSet;
 }

@@ -6,13 +6,16 @@ import {
   handleCalendarList,
   handleCalendarCreate,
   handleCalendarDelete,
-  handleCalendarUpdate,
+  handleCalendarUpdate
 } from "../routes";
 
 /**
  * Routes /api/* requests to the appropriate handler.
  */
-export async function handleApiRoutes(request: Request, env: ServerEnv): Promise<Response | null> {
+export async function handleApiRoutes(
+  request: Request,
+  env: ServerEnv
+): Promise<Response | null> {
   const url = new URL(request.url);
 
   if (url.pathname === "/api/session") return handleSession(env, request);

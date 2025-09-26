@@ -13,10 +13,15 @@ export function handleGoogleClientId(env: ServerEnv): Response {
  * If a refresh token already exists for the current session, avoids forcing consent
  * by using prompt=select_account.
  */
-export async function handleGoogleAuthStart(request: Request, env: ServerEnv): Promise<Response> {
-  if (!env.AUTH_TOKENS) return new Response("AUTH_TOKENS KV not bound", { status: 500 });
+export async function handleGoogleAuthStart(
+  request: Request,
+  env: ServerEnv
+): Promise<Response> {
+  if (!env.AUTH_TOKENS)
+    return new Response("AUTH_TOKENS KV not bound", { status: 500 });
   const clientId = env.GOOGLE_CLIENT_ID;
-  if (!clientId) return new Response("Missing GOOGLE_CLIENT_ID", { status: 500 });
+  if (!clientId)
+    return new Response("Missing GOOGLE_CLIENT_ID", { status: 500 });
 
   const origin = request.headers.get("Origin") || new URL(request.url).origin;
   const redirectUri = `${origin}/auth/google/callback`;
@@ -25,7 +30,7 @@ export async function handleGoogleAuthStart(request: Request, env: ServerEnv): P
   try {
     const sessionId = getCookie(request, "session_id");
     if (sessionId) {
-  const raw = await env.AUTH_TOKENS!.get(`session:${sessionId}`);
+      const raw = await env.AUTH_TOKENS!.get(`session:${sessionId}`);
       if (raw) {
         const parsed = JSON.parse(raw) as { refresh_token?: string };
         if (parsed.refresh_token) prompt = "select_account";
@@ -40,11 +45,11 @@ export async function handleGoogleAuthStart(request: Request, env: ServerEnv): P
     scope: "https://www.googleapis.com/auth/calendar.events",
     access_type: "offline",
     include_granted_scopes: "true",
-    prompt,
+    prompt
   });
 
   return Response.redirect(
-    `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
   );
 }
 
@@ -53,8 +58,12 @@ export async function handleGoogleAuthStart(request: Request, env: ServerEnv): P
  * and sets/updates the session cookie. Reuses the existing session if present and
  * preserves any previously stored refresh_token if Google does not resend it.
  */
-export async function handleGoogleAuthCallback(request: Request, env: ServerEnv): Promise<Response> {
-  if (!env.AUTH_TOKENS) return new Response("AUTH_TOKENS KV not bound", { status: 500 });
+export async function handleGoogleAuthCallback(
+  request: Request,
+  env: ServerEnv
+): Promise<Response> {
+  if (!env.AUTH_TOKENS)
+    return new Response("AUTH_TOKENS KV not bound", { status: 500 });
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   if (!code) return new Response("Missing code", { status: 400 });
@@ -64,7 +73,9 @@ export async function handleGoogleAuthCallback(request: Request, env: ServerEnv)
   const origin = request.headers.get("Origin") || url.origin;
   const redirectUri = `${origin}/auth/google/callback`;
   if (!clientId || !clientSecret) {
-    return new Response("Missing Google OAuth client credentials on server", { status: 500 });
+    return new Response("Missing Google OAuth client credentials on server", {
+      status: 500
+    });
   }
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -75,13 +86,15 @@ export async function handleGoogleAuthCallback(request: Request, env: ServerEnv)
       client_id: clientId,
       client_secret: clientSecret,
       redirect_uri: redirectUri,
-      grant_type: "authorization_code",
-    }),
+      grant_type: "authorization_code"
+    })
   });
 
   const tokenData = await tokenRes.json();
   if (!tokenRes.ok) {
-    return new Response(`Token exchange failed: ${JSON.stringify(tokenData)}`, { status: 500 });
+    return new Response(`Token exchange failed: ${JSON.stringify(tokenData)}`, {
+      status: 500
+    });
   }
 
   const tokenObj = tokenData as {
@@ -89,20 +102,24 @@ export async function handleGoogleAuthCallback(request: Request, env: ServerEnv)
     refresh_token?: string;
     expires_in?: number;
   };
-  const expiresAt = tokenObj.expires_in ? Date.now() + Number(tokenObj.expires_in) * 1000 : undefined;
+  const expiresAt = tokenObj.expires_in
+    ? Date.now() + Number(tokenObj.expires_in) * 1000
+    : undefined;
 
   const existingSessionId = getCookie(request, "session_id");
   let previous: { refresh_token?: string } | null = null;
   if (existingSessionId) {
-  const prevRaw = await env.AUTH_TOKENS!.get(`session:${existingSessionId}`);
-    previous = prevRaw ? (JSON.parse(prevRaw) as { refresh_token?: string }) : null;
+    const prevRaw = await env.AUTH_TOKENS!.get(`session:${existingSessionId}`);
+    previous = prevRaw
+      ? (JSON.parse(prevRaw) as { refresh_token?: string })
+      : null;
   }
 
   const store = {
     access_token: tokenObj.access_token,
     refresh_token: tokenObj.refresh_token || previous?.refresh_token,
     expires_in: tokenObj.expires_in,
-    expires_at: expiresAt,
+    expires_at: expiresAt
   };
 
   const sessionId = existingSessionId || crypto.randomUUID();
@@ -129,6 +146,6 @@ export async function handleGoogleAuthCallback(request: Request, env: ServerEnv)
 
   return new Response(html, {
     status: 200,
-    headers: { "Content-Type": "text/html", "Set-Cookie": sessionCookie },
+    headers: { "Content-Type": "text/html", "Set-Cookie": sessionCookie }
   });
 }

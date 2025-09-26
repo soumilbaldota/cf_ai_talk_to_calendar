@@ -4,8 +4,12 @@
  */
 import { tool, type ToolSet } from "ai";
 import { z } from "zod/v3";
-import { deleteEvent, listEvents, updateEvent, createEvent } from "./lib/googleCalendar";
-
+import {
+  deleteEvent,
+  listEvents,
+  updateEvent,
+  createEvent
+} from "./lib/googleCalendar";
 
 /**
  * Local time tool that executes automatically
@@ -35,53 +39,83 @@ const getCalendarEvents = tool({
 });
 
 const createCalendarEvent = tool({
-  description: "Create an event in the user's Google Calendar. Will use the user's session OAuth token if available.",
+  description:
+    "Create an event in the user's Google Calendar. Will use the user's session OAuth token if available.",
   inputSchema: z.object({
     accessToken: z.string(),
     calendarId: z.string().optional(),
     summary: z.string().optional(),
     description: z.string().optional(),
-    start: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
-    end: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
+    start: z.object({
+      dateTime: z.string().optional(),
+      date: z.string().optional(),
+      timeZone: z.string().optional()
+    }),
+    end: z.object({
+      dateTime: z.string().optional(),
+      date: z.string().optional(),
+      timeZone: z.string().optional()
+    })
   }),
-  execute: async ({ accessToken, calendarId, summary, description, start, end }) => {
-    const ev = await createEvent({ 
-      accessToken, 
-      calendarId, 
-      event: { summary, description, start, end } 
+  execute: async ({
+    accessToken,
+    calendarId,
+    summary,
+    description,
+    start,
+    end
+  }) => {
+    const ev = await createEvent({
+      accessToken,
+      calendarId,
+      event: { summary, description, start, end }
     });
     return ev;
   }
 });
 
 const moveCalendarEvent = tool({
-  description: "Move (update) an event's time in the user's Google Calendar. Will use the user's session OAuth token if available.",
+  description:
+    "Move (update) an event's time in the user's Google Calendar. Will use the user's session OAuth token if available.",
   inputSchema: z.object({
     accessToken: z.string(),
     calendarId: z.string().optional(),
     eventId: z.string(),
-    newStart: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() }),
-    newEnd: z.object({ dateTime: z.string().optional(), date: z.string().optional(), timeZone: z.string().optional() })
+    newStart: z.object({
+      dateTime: z.string().optional(),
+      date: z.string().optional(),
+      timeZone: z.string().optional()
+    }),
+    newEnd: z.object({
+      dateTime: z.string().optional(),
+      date: z.string().optional(),
+      timeZone: z.string().optional()
+    })
   }),
   execute: async ({ accessToken, calendarId, eventId, newStart, newEnd }) => {
-    const patched = await updateEvent({ 
-      accessToken, 
-      calendarId, 
-      eventId, 
-      patch: { start: newStart, end: newEnd } 
+    const patched = await updateEvent({
+      accessToken,
+      calendarId,
+      eventId,
+      patch: { start: newStart, end: newEnd }
     });
     return patched;
   }
 });
 
 const cancelCalendarEvent = tool({
-  description: "Cancel (delete) an event from the user's Google Calendar. Will use the user's session OAuth token if available.",
-  inputSchema: z.object({ accessToken: z.string(), calendarId: z.string().optional(), eventId: z.string() }),
+  description:
+    "Cancel (delete) an event from the user's Google Calendar. Will use the user's session OAuth token if available.",
+  inputSchema: z.object({
+    accessToken: z.string(),
+    calendarId: z.string().optional(),
+    eventId: z.string()
+  }),
   execute: deleteEvent
 });
 
 /**
- * Export all available tools
+ * Export basic tools (planning tools are now injected dynamically with access tokens)
  * These will be provided to the AI model to describe available capabilities
  */
 export const tools = {
@@ -89,6 +123,5 @@ export const tools = {
   getCalendarEvents,
   createCalendarEvent,
   moveCalendarEvent,
-  cancelCalendarEvent,
+  cancelCalendarEvent
 } satisfies ToolSet;
-

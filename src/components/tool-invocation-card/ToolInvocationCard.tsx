@@ -105,39 +105,38 @@ export function ToolInvocationCard({
 
         {/* Login CTA stays visible even when collapsed */}
         {isLoginTool && loginUrl && (
-            <div className="mb-3 p-3 rounded border border-[#F48120]/30 bg-[#F48120]/5">
-              <div className="text-sm mb-2">Connect your Google account to continue.</div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  // Open OAuth popup from the chat card
-                  const popup = window.open(
-                    loginUrl,
-                    "google_oauth",
-                    "width=500,height=700"
-                  );
-                  const timer = setInterval(() => {
-                    if (!popup || popup.closed) {
-                      clearInterval(timer);
-                    }
-                  }, 500);
-                }}
-              >
-                Sign in with Google
-              </Button>
-              <div className="text-xs text-muted-foreground mt-2">
-                After signing in, I’ll continue automatically.
-              </div>
+          <div className="mb-3 p-3 rounded border border-[#F48120]/30 bg-[#F48120]/5">
+            <div className="text-sm mb-2">
+              Connect your Google account to continue.
             </div>
-          )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                // Open OAuth popup from the chat card
+                const popup = window.open(
+                  loginUrl,
+                  "google_oauth",
+                  "width=500,height=700"
+                );
+                const timer = setInterval(() => {
+                  if (!popup || popup.closed) {
+                    clearInterval(timer);
+                  }
+                }, 500);
+              }}
+            >
+              Sign in with Google
+            </Button>
+            <div className="text-xs text-muted-foreground mt-2">
+              After signing in, I’ll continue automatically.
+            </div>
+          </div>
+        )}
 
         {/* Details (only when expanded) */}
         {isExpanded && (
-          <div
-            className="overflow-y-auto"
-            style={{ maxHeight: "320px" }}
-          >
+          <div className="overflow-y-auto" style={{ maxHeight: "320px" }}>
             <div className="mb-3">
               <h5 className="text-xs font-medium mb-1 text-muted-foreground">
                 Arguments:
@@ -147,56 +146,57 @@ export function ToolInvocationCard({
               </pre>
             </div>
 
-          {needsConfirmation && toolUIPart.state === "input-available" && (
-            <div className="flex gap-2 justify-end">
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => onSubmit({ toolCallId, result: APPROVAL.NO })}
-              >
-                Reject
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => onSubmit({ toolCallId, result: APPROVAL.YES })}
-              >
-                Approve
-              </Button>
-            </div>
-          )}
+            {needsConfirmation && toolUIPart.state === "input-available" && (
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => onSubmit({ toolCallId, result: APPROVAL.NO })}
+                >
+                  Reject
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => onSubmit({ toolCallId, result: APPROVAL.YES })}
+                >
+                  Approve
+                </Button>
+              </div>
+            )}
 
-          {!needsConfirmation && toolUIPart.state === "output-available" && (
-            <div className="mt-3 border-t border-[#F48120]/10 pt-3">
-              <h5 className="text-xs font-medium mb-1 text-muted-foreground">
-                Result:
-              </h5>
-              <pre className="bg-background/80 p-2 rounded-md text-xs overflow-auto whitespace-pre-wrap break-words max-w-[450px]">
-                {(() => {
-                  const result = toolUIPart.output;
-                  if (isToolResultWithContent(result)) {
-                    return result.content
-                      .map((item: { type: string; text: string }) => {
-                        if (
-                          item.type === "text" &&
-                          item.text.startsWith("\n~ Page URL:")
-                        ) {
-                          const lines = item.text.split("\n").filter(Boolean);
-                          return lines
-                            .map(
-                              (line: string) => `- ${line.replace("\n~ ", "")}`
-                            )
-                            .join("\n");
-                        }
-                        return item.text;
-                      })
-                      .join("\n");
-                  }
-                  return JSON.stringify(result, null, 2);
-                })()}
-              </pre>
-            </div>
-          )}
+            {!needsConfirmation && toolUIPart.state === "output-available" && (
+              <div className="mt-3 border-t border-[#F48120]/10 pt-3">
+                <h5 className="text-xs font-medium mb-1 text-muted-foreground">
+                  Result:
+                </h5>
+                <pre className="bg-background/80 p-2 rounded-md text-xs overflow-auto whitespace-pre-wrap break-words max-w-[450px]">
+                  {(() => {
+                    const result = toolUIPart.output;
+                    if (isToolResultWithContent(result)) {
+                      return result.content
+                        .map((item: { type: string; text: string }) => {
+                          if (
+                            item.type === "text" &&
+                            item.text.startsWith("\n~ Page URL:")
+                          ) {
+                            const lines = item.text.split("\n").filter(Boolean);
+                            return lines
+                              .map(
+                                (line: string) =>
+                                  `- ${line.replace("\n~ ", "")}`
+                              )
+                              .join("\n");
+                          }
+                          return item.text;
+                        })
+                        .join("\n");
+                    }
+                    return JSON.stringify(result, null, 2);
+                  })()}
+                </pre>
+              </div>
+            )}
           </div>
         )}
       </div>

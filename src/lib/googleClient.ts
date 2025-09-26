@@ -4,24 +4,27 @@ export type OAuthToken = {
   expiresIn?: number | null;
 };
 
-export function openGoogleOAuth(clientId: string, scope = 'https://www.googleapis.com/auth/calendar.events'): Promise<OAuthToken | null> {
+export function openGoogleOAuth(
+  clientId: string,
+  scope = "https://www.googleapis.com/auth/calendar.events"
+): Promise<OAuthToken | null> {
   return new Promise((resolve) => {
     const redirectUri = `${location.origin}/oauth_callback.html`;
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
-      response_type: 'token',
+      response_type: "token",
       scope,
-      include_granted_scopes: 'true',
-      prompt: 'consent'
+      include_granted_scopes: "true",
+      prompt: "consent"
     });
     const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    const popup = window.open(url, 'google_oauth', 'width=500,height=700');
+    const popup = window.open(url, "google_oauth", "width=500,height=700");
 
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== location.origin) return;
-      if (ev.data && ev.data.type === 'google_oauth') {
-        window.removeEventListener('message', onMessage);
+      if (ev.data && ev.data.type === "google_oauth") {
+        window.removeEventListener("message", onMessage);
         resolve({
           accessToken: ev.data.access_token || ev.data.accessToken,
           tokenType: ev.data.token_type || null,
@@ -30,12 +33,12 @@ export function openGoogleOAuth(clientId: string, scope = 'https://www.googleapi
       }
     }
 
-    window.addEventListener('message', onMessage);
+    window.addEventListener("message", onMessage);
 
     const interval = setInterval(() => {
       if (!popup || popup.closed) {
         clearInterval(interval);
-        window.removeEventListener('message', onMessage);
+        window.removeEventListener("message", onMessage);
         resolve(null);
       }
     }, 500);

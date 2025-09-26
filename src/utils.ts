@@ -1,8 +1,4 @@
-
-import type {
-  UIMessage,
-  CoreMessage,
-} from "ai";
+import type { UIMessage, CoreMessage } from "ai";
 import { isToolUIPart } from "ai";
 
 // ---------------------------------------------
@@ -36,7 +32,7 @@ export function cleanupMessages(messages: UIMessage[]): UIMessage[] {
           part.state !== "input-streaming" &&
           !(part.state === "input-available" && !part.output && !part.errorText)
         );
-      }),
+      })
     };
   });
 }

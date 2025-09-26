@@ -1,4 +1,3 @@
-
 import { type Schedule } from "agents";
 import { AIChatAgent } from "agents/ai-chat-agent";
 import {
@@ -14,12 +13,12 @@ import {
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { tools } from "./tools";
 import { createCalendarToolsForAgent } from "./mcp/calendar-tools";
+import { createPlanningToolsForAgent } from "./planning/planning-tools";
 
 /**
  * Chat Agent implementation that handles real-time AI chat interactions
  */
 export class Chat extends AIChatAgent<Env> {
-
   /**
    * Handles incoming chat messages and manages the response stream
    */
@@ -27,41 +26,47 @@ export class Chat extends AIChatAgent<Env> {
     onFinish: StreamTextOnFinishCallback<ToolSet>,
     _options?: { abortSignal?: AbortSignal }
   ): Promise<Response> {
-
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
+        // Prefer the latest token sent in the user's message metadata to handle
+        // the case where the WebSocket connection was opened before login.
+        // Falls back to the token injected into the Worker env (if any).
+        let latestUserToken: string | undefined;
+        for (let i = this.messages.length - 1; i >= 0; i--) {
+          const m = this.messages[i] as any;
+          const token = m?.metadata?.accessToken;
+          if (m?.role === "user" && typeof token === "string" && token) {
+            latestUserToken = token;
+            break;
+          }
+        }
+        const effectiveAccessToken =
+          latestUserToken || (this.env as any)?.accessToken;
 
-  // Prefer the latest token sent in the user's message metadata to handle
-  // the case where the WebSocket connection was opened before login.
-  // Falls back to the token injected into the Worker env (if any).
-  let latestUserToken: string | undefined;
-  for (let i = this.messages.length - 1; i >= 0; i--) {
-    const m = this.messages[i] as any;
-    const token = m?.metadata?.accessToken;
-    if (m?.role === "user" && typeof token === "string" && token) {
-      latestUserToken = token;
-      break;
-    }
-  }
-  const effectiveAccessToken = latestUserToken || (this.env as any)?.accessToken;
-
-  const calendarTools = createCalendarToolsForAgent(effectiveAccessToken);
-  const allTools = { ...tools, ...calendarTools, ...this.mcp.getAITools() };
-
+        const calendarTools = createCalendarToolsForAgent(effectiveAccessToken);
+        const planningTools = createPlanningToolsForAgent(effectiveAccessToken);
+        const allTools = {
+          ...tools,
+          ...calendarTools,
+          ...planningTools,
+          ...this.mcp.getAITools()
+        };
 
         // Initialize the Google provider with the API key from the Worker environment.
         // In Cloudflare Workers there is no process.env, so read from this.env.
         const google = createGoogleGenerativeAI({
-          apiKey: (this.env as any).GOOGLE_GENERATIVE_AI_API_KEY,
+          apiKey: (this.env as any).GOOGLE_GENERATIVE_AI_API_KEY
         });
         const model = google("gemini-2.5-flash");
 
-  // Provide helper context for temporal reasoning based on user metadata.
-  const lastUser = [...this.messages].reverse().find((m) => m.role === "user") as any;
-  const tz = lastUser?.metadata?.timeZone;
-  const clientNow = lastUser?.metadata?.clientNow;
+        // Provide helper context for temporal reasoning based on user metadata.
+        const lastUser = [...this.messages]
+          .reverse()
+          .find((m) => m.role === "user") as any;
+        const tz = lastUser?.metadata?.timeZone;
+        const clientNow = lastUser?.metadata?.clientNow;
 
-  const textStream = streamText({
+        const textStream = streamText({
           system: `
           You are a helpful assistant that can do various tasks.
           When asked about Google Calendar, call the appropriate tool strictly by name:
@@ -84,7 +89,9 @@ export class Chat extends AIChatAgent<Env> {
           messages: convertToModelMessages(this.messages),
           model,
           tools: allTools,
-          onFinish: onFinish as unknown as StreamTextOnFinishCallback<typeof allTools>,
+          onFinish: onFinish as unknown as StreamTextOnFinishCallback<
+            typeof allTools
+          >,
           stopWhen: stepCountIs(10)
         });
 
