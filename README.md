@@ -1,14 +1,55 @@
-# TalkToCalendar
+# Smart Calendar Planning Agent
 
-A Google Calendar assistant built on Cloudflare Workers, Durable Objects, and Gemini. Users authenticate with Google OAuth directly in the chat interface. The system maintains token security by keeping access tokens server-side only.
+An intelligent AI assistant that combines Google Calendar management with advanced planning capabilities. Built on Cloudflare Workers with secure OAuth integration, this agent helps you manage your schedule, plan trips, optimize meeting times, and much more.
 
-**Technical Stack:**
+## 🚀 Agent Capabilities
 
-- Backend: Cloudflare Workers + Durable Objects + KV storage
-- AI: Google Gemini 2.5 Flash via AI SDK
-- Auth: Google OAuth 2.0 with PKCE
-- Frontend: React with WebSocket streaming
-- Calendar: Google Calendar REST API
+**📅 Calendar Management**
+- View, create, update, and cancel Google Calendar events
+- Smart scheduling with conflict detection
+- Timezone-aware date parsing ("get my schedule today")
+- Automatic event optimization and suggestions
+
+**🎯 Advanced Planning**
+- **Trip Planning**: Multi-day itineraries, travel logistics, booking coordination
+- **Flight Planning**: Departure timing, connection optimization, travel preparation
+- **Commute Optimization**: Route planning, timing analysis, traffic considerations
+- **Concert/Event Planning**: Venue logistics, timing coordination, preparation checklists
+- **Schedule Optimization**: Find optimal meeting times, resolve conflicts, maximize productivity
+
+**🔒 Security Features**
+- Secure Google OAuth 2.0 integration with PKCE
+- Server-side token storage (never exposed to client or AI)
+- Per-user chat isolation via Durable Objects
+- Automatic token refresh and session management
+
+**💬 Natural Interaction**
+- Conversational calendar management ("cancel my 2pm meeting")
+- Context-aware responses using your timezone and preferences
+- Streaming responses for real-time interaction
+- Inline authentication without leaving the chat interface
+
+## 💡 Example Use Cases
+
+**"Get my schedule for this week"** → Displays all upcoming events with smart conflict detection
+
+**"Plan a weekend trip to Portland"** → Creates detailed itinerary with travel logistics, accommodations, and activities
+
+**"Find the best time for a 1-hour team meeting next week"** → Analyzes everyone's calendars and suggests optimal meeting slots
+
+**"I have a flight to NYC at 6pm, help me plan my day"** → Schedules prep time, travel to airport, and optimizes your schedule around departure
+
+**"Schedule a date night for Friday"** → Suggests activities, makes reservations, and blocks calendar time
+
+**"Cancel my 2pm meeting and reschedule for next Tuesday"** → Handles calendar updates and sends notifications
+
+## Technical Stack
+
+- **Backend**: Cloudflare Workers + Durable Objects + KV storage
+- **AI**: Google Gemini 2.5 Flash via AI SDK  
+- **Auth**: Google OAuth 2.0 with PKCE
+- **Frontend**: React with WebSocket streaming
+- **Calendar**: Google Calendar REST API
 
 **Security Model:**
 

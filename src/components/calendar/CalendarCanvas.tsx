@@ -3,15 +3,20 @@ import type { CalendarEvent } from "../../lib/googleCalendar";
 import { Button } from "../button/Button";
 import { Select } from "../select/Select";
 import { Card } from "../card/Card";
+import { ArrowClockwise } from "@phosphor-icons/react";
 
-type ViewType = "today" | "week" | "month";
+enum ViewType {
+  TODAY = "Today",
+  WEEK = "Week",
+  MONTH = "Month"
+}
 
 interface CalendarCanvasProps {
   accessToken?: string;
 }
 
 export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
-  const [view, setView] = useState<ViewType>("today");
+  const [view, setView] = useState<ViewType>(ViewType.TODAY);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,6 +80,11 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
     }
   };
 
+  const refreshEvents = () => {
+    const { timeMin, timeMax } = getDateRange(view, currentDate);
+    fetchEvents(timeMin, timeMax);
+  };
+
   const getDateRange = (
     view: ViewType,
     date: Date
@@ -83,7 +93,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
     startOfDay.setHours(0, 0, 0, 0);
 
     switch (view) {
-      case "today": {
+      case ViewType.TODAY: {
         const endOfDay = new Date(date);
         endOfDay.setHours(23, 59, 59, 999);
         return {
@@ -91,7 +101,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           timeMax: endOfDay.toISOString()
         };
       }
-      case "week": {
+      case ViewType.WEEK: {
         const startOfWeek = new Date(startOfDay);
         const dayOfWeek = startOfWeek.getDay();
         startOfWeek.setDate(startOfWeek.getDate() - dayOfWeek);
@@ -105,7 +115,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           timeMax: endOfWeek.toISOString()
         };
       }
-      case "month": {
+      case ViewType.MONTH: {
         const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
         const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0);
         endOfMonth.setHours(23, 59, 59, 999);
@@ -127,13 +137,13 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
     const newDate = new Date(currentDate);
 
     switch (view) {
-      case "today":
+      case ViewType.TODAY:
         newDate.setDate(newDate.getDate() + (direction === "next" ? 1 : -1));
         break;
-      case "week":
+      case ViewType.WEEK:
         newDate.setDate(newDate.getDate() + (direction === "next" ? 7 : -7));
         break;
-      case "month":
+      case ViewType.MONTH:
         newDate.setMonth(newDate.getMonth() + (direction === "next" ? 1 : -1));
         break;
     }
@@ -147,7 +157,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
     };
 
     switch (view) {
-      case "today":
+      case ViewType.TODAY:
         return currentDate.toLocaleDateString("en-US", {
           ...options,
           weekday: "long",
@@ -155,7 +165,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           month: "long",
           day: "numeric"
         });
-      case "week": {
+      case ViewType.WEEK: {
         const startOfWeek = new Date(currentDate);
         const dayOfWeek = startOfWeek.getDay();
         startOfWeek.setDate(startOfWeek.getDate() - dayOfWeek);
@@ -165,7 +175,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
 
         return `${startOfWeek.toLocaleDateString("en-US", { ...options, month: "short", day: "numeric" })} - ${endOfWeek.toLocaleDateString("en-US", { ...options, month: "short", day: "numeric", year: "numeric" })}`;
       }
-      case "month":
+      case ViewType.MONTH:
         return currentDate.toLocaleDateString("en-US", {
           ...options,
           year: "numeric",
@@ -242,20 +252,20 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
     return (
       <div className="space-y-3">
         {todayEvents.length === 0 ? (
-          <div className="text-center py-8 text-white/60">No events today</div>
+          <div className="text-center py-8 text-neutral-400 dark:text-neutral-500">No events today</div>
         ) : (
           todayEvents.map((event, index) => (
             <Card key={event.id || index} className="p-3">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
-                  <h3 className="font-medium text-white">
+                  <h3 className="font-medium text-neutral-900 dark:text-neutral-100">
                     {event.summary || "Untitled Event"}
                   </h3>
-                  <p className="text-sm text-white/70 mt-1">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1">
                     {formatEventTime(event)}
                   </p>
                   {event.location && (
-                    <p className="text-xs text-white/50 mt-1">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
                       📍 {event.location}
                     </p>
                   )}
@@ -300,7 +310,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div
             key={day}
-            className="text-center font-medium text-white/80 py-2 text-sm"
+            className="text-center font-medium text-neutral-700 dark:text-neutral-200 py-2 text-sm"
           >
             {day}
           </div>
@@ -312,10 +322,10 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           return (
             <div
               key={day.toDateString()}
-              className="min-h-[120px] border border-white/10 rounded p-2"
+              className="min-h-[140px] border border-neutral-200 dark:border-neutral-700 rounded p-2"
             >
               <div
-                className={`text-sm mb-2 ${isToday ? "font-bold text-blue-400" : "text-white/70"}`}
+                className={`text-sm mb-2 ${isToday ? "font-bold text-blue-400" : "text-neutral-600 dark:text-neutral-300"}`}
               >
                 {day.getDate()}
               </div>
@@ -329,7 +339,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
                   </div>
                 ))}
                 {dayEvents.length > 3 && (
-                  <div className="text-xs text-white/50">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
                     +{dayEvents.length - 3} more
                   </div>
                 )}
@@ -363,7 +373,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div
             key={day}
-            className="text-center font-medium text-white/80 py-2 text-sm"
+            className="text-center font-medium text-neutral-700 dark:text-neutral-200 py-2 text-sm"
           >
             {day}
           </div>
@@ -376,10 +386,10 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           return (
             <div
               key={day.toDateString()}
-              className={`min-h-[80px] border border-white/5 p-1 ${isCurrentMonth ? "bg-white/5" : "bg-white/2"}`}
+              className={`min-h-[100px] border border-neutral-100 dark:border-neutral-800 p-1 ${isCurrentMonth ? "bg-neutral-50 dark:bg-neutral-900/50" : "bg-neutral-100/50 dark:bg-neutral-950/30"}`}
             >
               <div
-                className={`text-xs mb-1 ${isToday ? "font-bold text-blue-400" : isCurrentMonth ? "text-white/80" : "text-white/30"}`}
+                className={`text-xs mb-1 ${isToday ? "font-bold text-blue-400" : isCurrentMonth ? "text-neutral-700 dark:text-neutral-200" : "text-neutral-400 dark:text-neutral-600"}`}
               >
                 {day.getDate()}
               </div>
@@ -393,7 +403,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
                   </div>
                 ))}
                 {dayEvents.length > 2 && (
-                  <div className="text-xs text-white/50">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
                     +{dayEvents.length - 2}
                   </div>
                 )}
@@ -408,7 +418,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
   if (!accessToken) {
     return (
       <Card className="p-6 text-center">
-        <p className="text-white/60">
+        <p className="text-neutral-500 dark:text-neutral-400">
           Please sign in to Google to view your calendar
         </p>
       </Card>
@@ -418,7 +428,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
   return (
     <div className="w-full space-y-4">
       {/* Header Controls */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <div className="flex items-center gap-2">
           <Button
             onClick={() => navigateDate("prev")}
@@ -434,28 +444,31 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
           >
             →
           </Button>
-          <Button
-            onClick={() => setCurrentDate(new Date())}
-            className="px-3 py-1 text-sm"
-            variant="secondary"
-          >
-            Today
-          </Button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <h2 className="text-lg font-medium text-white">
+        <div className="flex-1 text-center">
+          <h2 className="text-lg font-medium text-neutral-900 dark:text-neutral-100">
             {formatDateHeader()}
           </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
           <Select
             value={view}
             setValue={(value: string) => setView(value as ViewType)}
             options={[
-              { value: "today" },
-              { value: "week" },
-              { value: "month" }
+              { value: ViewType.TODAY },
+              { value: ViewType.WEEK },
+              { value: ViewType.MONTH }
             ]}
           />
+          <Button
+            onClick={refreshEvents}
+            className="px-2 py-1 text-sm"
+            variant="secondary"
+          >
+            <ArrowClockwise size={16} />
+          </Button>
         </div>
       </div>
 
@@ -466,7 +479,7 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
             {error}
             <button
               onClick={() => setError(null)}
-              className="float-right text-red-200 hover:text-white"
+              className="float-right text-red-300 hover:text-red-500 dark:text-red-200 dark:hover:text-red-100"
             >
               ✕
             </button>
@@ -475,19 +488,19 @@ export default function CalendarCanvas({ accessToken }: CalendarCanvasProps) {
 
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
-            <div className="text-white/60">Loading events...</div>
+            <div className="text-neutral-500 dark:text-neutral-400">Loading events...</div>
           </div>
         ) : (
           <>
-            {view === "today" && renderTodayView()}
-            {view === "week" && renderWeekView()}
-            {view === "month" && renderMonthView()}
+            {view === ViewType.TODAY && renderTodayView()}
+            {view === ViewType.WEEK && renderWeekView()}
+            {view === ViewType.MONTH && renderMonthView()}
           </>
         )}
       </Card>
 
       {/* Summary */}
-      <div className="text-sm text-white/60 text-center">
+      <div className="text-sm text-neutral-500 dark:text-neutral-400 text-center">
         {events.length} event{events.length !== 1 ? "s" : ""} in {view} view
       </div>
     </div>

@@ -37,7 +37,7 @@ export default function Chat() {
   // Top bar client id removed
   const [googleToken, setGoogleToken] = useState<OAuthToken | null>(null);
   const [isSignedIn, setIsSignedIn] = useState(false);
-  const [showCalendar, setShowCalendar] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(true);
   const [lastUserMessage, setLastUserMessage] = useState<string | null>(null);
   const [pendingAutoRetry, setPendingAutoRetry] = useState(false);
   // Render setting: when false, suppress tool cards for a ChatGPT-like text-only view.
@@ -368,7 +368,7 @@ export default function Chat() {
                         ? "Please respond to the tool confirmation above..."
                         : "iMessage your agent..."
                     }
-                    className="flex w-full border border-white/10 px-3 py-2 rounded-2xl bg-white/10 backdrop-blur-xl text-white placeholder:text-white/60 focus-visible:ring-2 focus-visible:ring-white/20"
+                    className="flex w-full border border-neutral-200 dark:border-white/10 px-3 py-2 rounded-2xl bg-white/90 dark:bg-white/10 backdrop-blur-xl text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-white/60 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-white/20"
                     value={agentInput}
                     onChange={(e) => {
                       handleAgentInputChange(e);
@@ -422,26 +422,33 @@ export default function Chat() {
           <div className="space-y-2">
             {agentMessages.length === 0 && (
               <div className="h-full flex items-center justify-center">
-                <Card className="p-6 max-w-md mx-auto bg-white/10 border-white/10 text-white">
+                <Card className="p-6 max-w-md mx-auto bg-white/80 dark:bg-white/10 border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white">
                   <div className="text-center space-y-4">
                     <div className="bg-[#F48120]/10 text-[#F48120] rounded-full p-3 inline-flex">
                       <Robot size={24} />
                     </div>
                     <h3 className="font-semibold text-lg">
-                      Welcome to AI Chat
+                      Smart Calendar Planning Assistant
                     </h3>
-                    <p className="text-muted-foreground text-sm">
-                      Start a conversation with your AI assistant. Try asking
-                      about:
+                    <p className="text-neutral-600 dark:text-muted-foreground text-sm">
+                      I can help you manage your Google Calendar and create detailed plans. Try asking me:
                     </p>
-                    <ul className="text-sm text-left space-y-2">
+                    <ul className="text-sm text-left space-y-2 text-neutral-700 dark:text-neutral-300">
                       <li className="flex items-center gap-2">
                         <span className="text-[#F48120]">•</span>
-                        <span>Weather information for any city</span>
+                        <span>"Get my schedule for today"</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <span className="text-[#F48120]">•</span>
-                        <span>Local time in different locations</span>
+                        <span>"Plan a 3-day trip to San Francisco"</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="text-[#F48120]">•</span>
+                        <span>"Find the best time for a team meeting"</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="text-[#F48120]">•</span>
+                        <span>"Schedule my flight arrival and ground transport"</span>
                       </li>
                     </ul>
                   </div>
@@ -545,11 +552,11 @@ export default function Chat() {
 
       {/* Calendar Sidebar */}
       {showCalendar && googleToken?.accessToken && (
-        <div className="w-[450px] min-w-0 bg-black/20 backdrop-blur-xl border-l border-white/10 flex flex-col max-md:absolute max-md:inset-0 max-md:z-50 max-md:w-full">
-          <div className="p-4 border-b border-white/10 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-white">Calendar</h3>
+        <div className="w-[650px] max-w-[40vw] min-w-0 bg-white/90 dark:bg-black/20 backdrop-blur-xl border-l border-neutral-200 dark:border-white/10 flex flex-col max-md:absolute max-md:inset-0 max-md:z-50 max-md:w-full max-md:max-w-none">
+          <div className="p-4 border-b border-neutral-200 dark:border-white/10 flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-neutral-900 dark:text-white">Calendar</h3>
             <button
-              className="md:hidden px-2 py-1 text-sm text-white/80 hover:text-white"
+              className="md:hidden px-2 py-1 text-sm text-neutral-700 dark:text-white/80 hover:text-neutral-900 dark:hover:text-white"
               onClick={() => setShowCalendar(false)}
             >
               ✕

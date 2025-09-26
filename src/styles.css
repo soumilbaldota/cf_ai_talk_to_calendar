@@ -112,6 +112,13 @@
 
   /* Focus colors */
   --color-ob-focus: var(--color-blue-400);
+
+  /* Tailwind theme variables */
+  --color-background: var(--color-white);
+  --color-foreground: var(--color-neutral-900);
+  --color-muted-foreground: var(--color-neutral-600);
+  --color-input: var(--color-neutral-200);
+  --color-ring: var(--color-neutral-300);
 }
 
 .dark {
@@ -155,6 +162,13 @@
 
   /* Focus colors */
   --color-ob-focus: var(--color-blue-800);
+
+  /* Tailwind theme variables (dark mode) */
+  --color-background: var(--color-neutral-950);
+  --color-foreground: var(--color-neutral-50);
+  --color-muted-foreground: var(--color-neutral-400);
+  --color-input: var(--color-neutral-800);
+  --color-ring: var(--color-neutral-700);
 }
 
 .btn {
